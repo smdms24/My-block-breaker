@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>My Block Breaker</title>
+
+<style>
+body {
+    background: #222;
+    color: white;
+    text-align: center;
+    font-family: sans-serif;
+}
+
+canvas {
+    background: #000;
+    border: 2px solid white;
+    touch-action: none;
+}
+
+button {
+    padding: 8px 16px;
+    margin: 5px;
+    cursor: pointer;
+}
+
+button.selected {
+    background-color: orange;
+    color: black;
+    font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<h1>MY BLOCK BREAKER</h1>
+<p>マウスまたは指でバーを動かそう！</p>
+
+<!-- 難易度ボタン -->
+<div>
+    <button id="easy">EASY</button>
+    <button id="normal">NORMAL</button>
+    <button id="hard">HARD</button>
+    <button id="start">START</button>
+</div>
+
+<!-- バーの種類 -->
+<div>
+    <button id="rectangle">四角形</button>
+    <button id="semicircle">半円形</button>
+</div>
+
+<canvas id="game" width="600" height="400"></canvas>
+
+<script>
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let x = 300, y = 300;
+let dx = 4, dy = -4;
+
+let barX = 250;
+
+let score = 0;
+let combo = 0;
+
+let clearPending = false;
+let gameCleared = false;
+let gameStarted = false;
+let gameOver = false;
+
+let mouseDown = false;
+
+let difficulty = "normal";
+let barType = "rectangle";
+
+let blocks = [];
+
+
+// ブロックを作る
+function createBlocks() {
+
+    blocks = [];
+
+    let rows = 5;
+    let cols = 7;
+
+    let blockWidth = 60;
+    let gap = 10;
+
+    let totalWidth = cols * (blockWidth + gap) - gap;
+    let startX = (600 - totalWidth) / 2;
+
+    for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+
+            blocks.push({
+                x: startX + col * 70,
+                y: 45 + row * 25,
+                width: 60,
+                height: 15,
+                alive: true
+            });
+
+        }
+    }
+}
+
+
+// 難易度選択
+function selectDifficulty(level) {
+
+    difficulty = level;
+
+    ["easy", "normal", "hard"].forEach(id => {
+        document.getElementById(id).classList.remove("selected");
+    });
+
+    document.getElementById(level).classList.add("selected");
+}
+
+
+// 難易度ボタン
+document.getElementById("easy").addEventListener("click", function() {
+    if (!gameStarted) selectDifficulty("easy");
+});
+
+document.getElementById("normal").addEventListener("click", function() {
+    if (!gameStarted) selectDifficulty("normal");
+});
+
+document.getElementById("hard").addEventListener("click", function() {
+    if (!gameStarted) selectDifficulty("hard");
+});
+
+
+// バーの種類を選択
+function selectBarType(type) {
+
+    barType = type;
+
+    ["rectangle", "semicircle"].forEach(id => {
+        document.getElementById(id).classList.remove("selected");
+    });
+
+    document.getElementById(type).classList.add("selected");
+}
+
+
+// バーの種類ボタン
+document.getElementById("rectangle").addEventListener("click", function() {
+    if (!gameStarted) selectBarType("rectangle");
+});
+
+document.getElementById("semicircle").addEventListener("click", function() {
+    if (!gameStarted) selectBarType("semicircle");
+});
+
+
+// 最初の設定
+selectDifficulty("normal");
+selectBarType("rectangle");
+
+
+// ゲームリセット
+function resetGame() {
+
+    x = 300;
+    y = 300;
+
+    barX = 250;
+
+    score = 0;
+    combo = 0;
+
+    clearPending = false;
+    gameCleared = false;
+    gameOver = false;
+
+    if (difficulty === "easy") {
+        dx = 3;
+        dy = -3;
+    }
+    else if (difficulty === "normal") {
+        dx = 4;
+        dy = -4;
+    }
+    else if (difficulty === "hard") {
+        dx = 6;
+        dy = -6;
+    }
+
+    createBlocks();
+}
+
+
+// STARTボタン
+document.getElementById("start").addEventListener("click", function() {
+
+    if (!gameStarted) {
+        resetGame();
+        gameStarted = true;
+    }
+
+});
+
+
+// マウス・タッチ操作
+function moveBar(clientX) {
+
+    const rect = canvas.getBoundingClientRect();
+
+    barX = (clientX - rect.left) * (600 / rect.width) - 50;
+
+    if (barX < 0) barX = 0;
+    if (barX > 500) barX = 500;
+
+}
+
+
+// マウス操作
+document.addEventListener("mousedown", function(e) {
+
+    if (e.button === 0 && e.target === canvas) {
+        mouseDown = true;
+        moveBar(e.clientX);
+    }
+
+});
+
+document.addEventListener("mouseup", function() {
+    mouseDown = false;
+});
+
+document.addEventListener("mousemove", function(e) {
+
+    if (mouseDown) {
+        moveBar(e.clientX);
+    }
+
+});
+
+
+// タッチ操作
+canvas.addEventListener("touchstart", function(e) {
+
+    e.preventDefault();
+
+    moveBar(e.touches[0].clientX);
+
+}, { passive: false });
+
+
+canvas.addEventListener("touchmove", function(e) {
+
+    e.preventDefault();
+
+    moveBar(e.touches[0].clientX);
+
+}, { passive: false });
+
+
+// ゲーム本体
+function draw() {
+
+    ctx.clearRect(0, 0, 600, 400);
+
+
+    // ブロックを描画
+    for (let block of blocks) {
+
+        if (block.alive) {
+
+            ctx.fillStyle = "orange";
+
+            ctx.fillRect(
+                block.x,
+                block.y,
+                block.width,
+                block.height
+            );
+
+        }
+
+    }
+
+
+    // ボール
+    ctx.beginPath();
+    ctx.arc(x, y, 8, 0, Math.PI * 2);
+    ctx.fillStyle = "white";
+    ctx.fill();
+
+
+    // バー
+    ctx.fillStyle = "cyan";
+
+    if (barType === "rectangle") {
+
+        ctx.fillRect(barX, 370, 100, 12);
+
+    }
+    else if (barType === "semicircle") {
+
+        ctx.beginPath();
+        ctx.arc(barX + 50, 382, 50, Math.PI, 0);
+        ctx.fill();
+
+    }
+
+
+    // スコア
+    ctx.fillStyle = "white";
+    ctx.font = "20px Arial";
+
+    ctx.fillText("SCORE: " + score, 10, 25);
+    ctx.fillText("COMBO: " + combo, 450, 25);
+
+
+    // ゲーム開始前
+    if (!gameStarted) {
+
+        if (gameCleared) {
+
+            ctx.fillStyle = "yellow";
+            ctx.font = "50px Arial";
+            ctx.fillText("CLEAR!", 220, 220);
+
+        }
+
+        if (gameOver) {
+
+            ctx.fillStyle = "red";
+            ctx.font = "45px Arial";
+            ctx.fillText("GAME OVER", 175, 220);
+
+        }
+
+        requestAnimationFrame(draw);
+        return;
+
+    }
+
+
+    // ボール移動
+    x += dx;
+    y += dy;
+
+
+    // ブロックとの衝突判定
+    for (let block of blocks) {
+
+        if (
+            block.alive &&
+            x + 8 > block.x &&
+            x - 8 < block.x + block.width &&
+            y + 8 > block.y &&
+            y - 8 < block.y + block.height
+        ) {
+
+            block.alive = false;
+
+            dy *= -1;
+
+            combo++;
+
+            score += (combo === 1) ? 10 : 20;
+
+            break;
+
+        }
+
+    }
+
+
+    // 残りブロック数
+    let remainingBlocks = blocks.filter(
+        block => block.alive
+    ).length;
+
+
+    // CLEAR判定
+    if (remainingBlocks === 0) {
+
+        if (!clearPending) {
+
+            clearPending = true;
+
+            setTimeout(() => {
+
+                gameCleared = true;
+                gameStarted = false;
+
+            }, 500);
+
+        }
+
+    }
+
+
+    // 壁との衝突
+    if (x < 8 || x > 592) {
+        dx *= -1;
+    }
+
+    if (y < 8) {
+        dy *= -1;
+    }
+
+
+    // バーとの衝突
+    let hitBar = false;
+
+    if (barType === "rectangle") {
+
+        hitBar =
+            y + 8 >= 370 &&
+            y - 8 <= 382 &&
+            x >= barX &&
+            x <= barX + 100;
+
+    }
+    else if (barType === "semicircle") {
+
+        let centerX = barX + 50;
+        let centerY = 382;
+
+        let distance = Math.sqrt(
+            (x - centerX) ** 2 +
+            (y - centerY) ** 2
+        );
+
+        hitBar = distance <= 58 && y < centerY;
+
+    }
+
+
+    if (hitBar && dy > 0) {
+
+        dy *= -1;
+
+        combo = 0;
+
+    }
+
+
+    // GAME OVER
+    if (y > 400) {
+
+        gameStarted = false;
+        gameOver = true;
+
+    }
+
+
+    requestAnimationFrame(draw);
+
+}
+
+
+// ゲーム開始
+createBlocks();
+draw();
+
+</script>
+
+</body>
+</html>
